@@ -336,6 +336,75 @@ export class RagService {
   }
 
   /**
+   * 在指定文档集合中进行语义搜索
+   */
+  async searchInDocuments(documents: EmailDocument[], query: string, limit: number = 5): Promise<any[]> {
+    if (documents.length === 0) {
+      return [];
+    }
+
+    this.logger.info(`[RAG] Searching for "${query}" in ${documents.length} filtered documents...`);
+
+    try {
+      // 创建临时 FAISS 索引进行搜索
+      const { IndexFlatIP } = await import("faiss-node");
+      const tempIndex = new IndexFlatIP(512); // BGE-small-zh-v1.5 是 512 维
+
+      // 添加文档向量 - 一次添加一个
+      for (const doc of documents) {
+        tempIndex.add(Array.from(doc.embedding));
+      }
+
+      // 执行搜索
+      const queryVector = await this.embeddingService.vectorize(query);
+      const k = Math.min(limit, documents.length);
+      const { distances, labels } = tempIndex.search(Array.from(queryVector), k);
+
+      this.logger.info(`[RAG] Date-range search results: labels=[${labels.join(',')}] distances=[${distances.map((d: number) => d.toFixed(4)).join(',')}]`);
+
+      const indexDir = path.join(process.env.HOME || "", ".openclaw", "plugins", "email", "faiss-index");
+      const results = [];
+
+      for (let i = 0; i < labels.length; i++) {
+        const label = labels[i];
+        if (label >= 0 && label < documents.length) {
+          const doc = documents[label];
+          const emailFile = path.join(indexDir, `${doc.accountId}-${doc.id}.json`);
+          try {
+            if (fs.existsSync(emailFile)) {
+              const fullEmail = JSON.parse(fs.readFileSync(emailFile, "utf-8"));
+              results.push({
+                email: fullEmail,
+                score: distances[i],
+              });
+            } else {
+              results.push({
+                email: {
+                  id: doc.id,
+                  accountId: doc.accountId,
+                  subject: doc.metadata.subject,
+                  from: doc.metadata.from,
+                  to: doc.metadata.to,
+                  date: doc.metadata.date,
+                  text: doc.metadata.text,
+                },
+                score: distances[i],
+              });
+            }
+          } catch (error) {
+            this.logger.warn(`[RAG] Failed to load email ${doc.id}: ${error}`);
+          }
+        }
+      }
+
+      return results;
+    } catch (error) {
+      this.logger.error(`[RAG] searchInDocuments failed: ${error}`);
+      return [];
+    }
+  }
+
+  /**
    * 获取完整邮件内容（从本地 JSON 文件读取）
    */
   async getFullEmailContent(accountId: string, emailId: string): Promise<any | null> {

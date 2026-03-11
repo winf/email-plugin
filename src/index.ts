@@ -428,6 +428,257 @@ export default {
       },
     });
 
+    // 新增：按日期范围查询邮件
+    api.registerTool({
+      name: "email_get_by_date_range",
+      description: "查询指定日期范围内的所有邮件。当用户说「本周一以来的邮件」「查询3月1日到3月5日的邮件」「上周的邮件有哪些」「查看这个月的所有邮件」时调用此工具。支持自然语言日期描述，如「本周」「上周」「本月」「2024年1月」等。",
+      parameters: z.object({
+        accountId: z.string().describe("邮箱账户 ID;企业邮箱使用 orbbec"),
+        startDate: z.string().describe("开始日期，支持格式：YYYY-MM-DD 或自然语言如「本周一」「2024-01-01」「上月」"),
+        endDate: z.string().describe("结束日期，支持格式：YYYY-MM-DD 或自然语言如「今天」「本周三」「2024-01-31」"),
+      }),
+      label: "按日期范围查询邮件",
+      execute: async (_toolCallId: string, params: any) => {
+        logger.info(`[Tool] email_get_by_date_range called with accountId: "${params.accountId}", startDate: "${params.startDate}", endDate: "${params.endDate}"`);
+
+        const services = servicesMap.get(params.accountId);
+        if (!services?.rag) {
+          return { content: [{ type: "text", text: `❌ 账户 ${params.accountId} 未初始化` }], details: {} };
+        }
+
+        try {
+          // 解析日期
+          const startDateStr = params.startDate;
+          const endDateStr = params.endDate;
+          let startDate = parseNaturalDate(startDateStr);
+          let endDate = parseNaturalDate(endDateStr);
+
+          if (!startDate || !endDate) {
+            return { content: [{ type: "text", text: "❌ 日期格式不正确，请使用 YYYY-MM-DD 格式或自然语言如「本周一」「2024-01-01」" }], details: {} };
+          }
+
+          // 如果开始日期是具体某天（如本周一），结束日期是"今天"，则只查当天
+          const startIsSpecificDay = isSpecificWeekday(startDateStr);
+          const endIsToday = endDateStr.toLowerCase() === "今天" || endDateStr.toLowerCase() === "today";
+          if (startIsSpecificDay && endIsToday) {
+            // 只查开始日期那一天
+            endDate = new Date(startDate);
+            endDate.setHours(23, 59, 59, 999);
+          } else {
+            // 结束日期设为当天最后一秒
+            endDate.setHours(23, 59, 59, 999);
+          }
+
+          const indexData = services.rag.getIndexData();
+          if (!indexData || indexData.documents.length === 0) {
+            return { content: [{ type: "text", text: "📭 暂无已同步的邮件" }], details: {} };
+          }
+
+          // 按日期过滤
+          const filteredDocs = indexData.documents.filter(doc => {
+            const docDate = new Date(doc.metadata.date);
+            return docDate >= startDate && docDate <= endDate;
+          });
+
+          // 按时间倒序
+          const sortedDocs = filteredDocs.sort((a, b) => {
+            return new Date(b.metadata.date).getTime() - new Date(a.metadata.date).getTime();
+          });
+
+          if (sortedDocs.length === 0) {
+            return { content: [{ type: "text", text: `📭 ${params.startDate} 至 ${params.endDate} 期间没有找到邮件` }], details: {} };
+          }
+
+          const text = sortedDocs.map((doc, idx) => {
+            const date = new Date(doc.metadata.date).toLocaleString("zh-CN");
+            return `[${idx + 1}] 📧 ${doc.metadata.subject}\n    📤 发件人：${doc.metadata.from}\n    📅 时间：${date}\n    🔖 ID：${doc.id}`;
+          }).join("\n\n");
+
+          const dateRange = `${startDate.toLocaleDateString("zh-CN")} - ${endDate.toLocaleDateString("zh-CN")}`;
+
+          return {
+            content: [{ type: "text", text: `📬 ${dateRange} 期间的邮件（共 ${sortedDocs.length} 封）：\n\n${text}` }],
+            details: { count: sortedDocs.length, startDate: dateRange },
+          };
+        } catch (e) {
+          logger.error(`[Tool] email_get_by_date_range failed: ${e}`);
+          return { content: [{ type: "text", text: "❌ 查询失败" }], details: {} };
+        }
+      },
+    });
+
+    // 新增：按日期范围 + 语义搜索
+    api.registerTool({
+      name: "email_search_by_date_range",
+      description: "在指定日期范围内语义搜索邮件。当用户说「本周关于项目的邮件」「上周周报邮件」「本月测试报告」「3月份关于GPU的邮件」时调用此工具。先按日期过滤，再进行语义搜索。",
+      parameters: z.object({
+        accountId: z.string().describe("邮箱账户 ID;企业邮箱使用 orbbec"),
+        query: z.string().describe("搜索关键词或自然语言问题，如：项目进度、周报、测试报告、GPU问题"),
+        startDate: z.string().describe("开始日期，支持格式：YYYY-MM-DD 或自然语言如「本周一」「2024-01-01」「上月」"),
+        endDate: z.string().describe("结束日期，支持格式：YYYY-MM-DD 或自然语言如「今天」「本周三」「2024-01-31」"),
+        limit: z.number().optional().describe("返回结果数量，默认 5"),
+      }),
+      label: "日期范围语义搜索",
+      execute: async (_toolCallId: string, params: any) => {
+        logger.info(`[Tool] email_search_by_date_range called with accountId: "${params.accountId}", query: "${params.query}", startDate: "${params.startDate}", endDate: "${params.endDate}"`);
+
+        const services = servicesMap.get(params.accountId);
+        if (!services?.rag) {
+          return { content: [{ type: "text", text: `❌ 账户 ${params.accountId} 未初始化` }], details: {} };
+        }
+
+        try {
+          // 解析日期
+          const startDateStr = params.startDate;
+          const endDateStr = params.endDate;
+          let startDate = parseNaturalDate(startDateStr);
+          let endDate = parseNaturalDate(endDateStr);
+
+          if (!startDate || !endDate) {
+            return { content: [{ type: "text", text: "❌ 日期格式不正确，请使用 YYYY-MM-DD 格式或自然语言如「本周一」「2024-01-01」" }], details: {} };
+          }
+
+          // 如果开始日期是具体某天（如本周一），结束日期是"今天"，则只查当天
+          const startIsSpecificDay = isSpecificWeekday(startDateStr);
+          const endIsToday = endDateStr.toLowerCase() === "今天" || endDateStr.toLowerCase() === "today";
+          if (startIsSpecificDay && endIsToday) {
+            // 只查开始日期那一天
+            endDate = new Date(startDate);
+            endDate.setHours(23, 59, 59, 999);
+          } else {
+            // 结束日期设为当天最后一秒
+            endDate.setHours(23, 59, 59, 999);
+          }
+
+          endDate.setHours(23, 59, 59, 999);
+
+          // 先获取日期范围内的所有文档
+          const indexData = services.rag.getIndexData();
+          if (!indexData || indexData.documents.length === 0) {
+            return { content: [{ type: "text", text: "📭 暂无已同步的邮件" }], details: {} };
+          }
+
+          // 按日期过滤
+          const filteredDocs = indexData.documents.filter(doc => {
+            const docDate = new Date(doc.metadata.date);
+            return docDate >= startDate && docDate <= endDate;
+          });
+
+          if (filteredDocs.length === 0) {
+            return { content: [{ type: "text", text: `📭 ${params.startDate} 至 ${params.endDate} 期间没有找到邮件` }], details: {} };
+          }
+
+          // 对过滤后的文档进行语义搜索
+          const results = await services.rag.searchInDocuments(filteredDocs, params.query, params.limit || 5);
+
+          if (results.length === 0) {
+            return { content: [{ type: "text", text: `📭 在 ${params.startDate} 至 ${params.endDate} 期间没有找到与「${params.query}」相关的邮件` }], details: {} };
+          }
+
+          const text = results.map((r: any, idx: number) => {
+            const scorePercent = (r.score * 100).toFixed(1);
+            const date = new Date(r.email.metadata.date).toLocaleString("zh-CN");
+            const preview = r.email.metadata.text ? r.email.metadata.text.substring(0, 150).replace(/\n/g, ' ') : '(无正文)';
+            return `[${idx + 1}] 📧 ${r.email.metadata.subject}\n    📤 发件人：${r.email.metadata.from}\n    📅 时间：${date}\n    🎯 相似度：${scorePercent}%\n    🔖 ID：${r.email.id}\n    📝 预览：${preview}...`;
+          }).join("\n\n");
+
+          return {
+            content: [{ type: "text", text: `🔍 在 ${params.startDate} 至 ${params.endDate} 期间搜索「${params.query}」的结果：\n\n${text}` }],
+            details: { count: results.length, query: params.query, dateRange: `${params.startDate} - ${params.endDate}` },
+          };
+        } catch (e) {
+          logger.error(`[Tool] email_search_by_date_range failed: ${e}`);
+          return { content: [{ type: "text", text: "❌ 搜索失败" }], details: {} };
+        }
+      },
+    });
+
+    // 辅助函数：判断是否为具体某天（如本周一，而非本周）
+    function isSpecificWeekday(dateStr: string): boolean {
+      const lower = dateStr.toLowerCase();
+      // 本周一到本周日、上周一到上周日
+      const specificDays = [
+        "本周一", "本周二", "本周三", "本周四", "本周五", "本周六", "本周日",
+        "上周一", "上周二", "上周三", "上周四", "上周五", "上周六", "上周日"
+      ];
+      return specificDays.some(day => lower.includes(day));
+    }
+
+    // 辅助函数：解析自然语言日期
+    function parseNaturalDate(dateStr: string): Date | null {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      // 尝试直接解析 YYYY-MM-DD 格式
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        const d = new Date(dateStr + "T00:00:00");
+        if (!isNaN(d.getTime())) return d;
+      }
+
+      const lower = dateStr.toLowerCase();
+
+      // 今天
+      if (lower === "今天" || lower === "today") {
+        return today;
+      }
+
+      // 昨天
+      if (lower === "昨天" || lower === "yesterday") {
+        const d = new Date(today);
+        d.setDate(d.getDate() - 1);
+        return d;
+      }
+
+      // 本周
+      if (lower === "本周" || lower === "this week") {
+        const d = new Date(today);
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1); // 调整到周一
+        return new Date(d.setDate(diff));
+      }
+
+      // 上周
+      if (lower === "上周" || lower === "last week") {
+        const d = new Date(today);
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1) - 7;
+        return new Date(d.setDate(diff));
+      }
+
+      // 本月
+      if (lower === "本月" || lower === "this month") {
+        return new Date(today.getFullYear(), today.getMonth(), 1);
+      }
+
+      // 上月
+      if (lower === "上月" || lower === "last month") {
+        return new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      }
+
+      // 本周X (周一到周日)
+      const weekDays = ["本周日", "本周一", "本周二", "本周三", "本周四", "本周五", "本周六"];
+      for (let i = 0; i < weekDays.length; i++) {
+        if (lower === weekDays[i] || lower === "本周" + ["日", "一", "二", "三", "四", "五", "六"][i]) {
+          const d = new Date(today);
+          const day = d.getDay();
+          const diff = d.getDate() - day + (day === 0 ? -6 : 1) + i;
+          return new Date(d.setDate(diff));
+        }
+      }
+
+      // 上周X
+      for (let i = 0; i < weekDays.length; i++) {
+        if (lower === "上周" + ["日", "一", "二", "三", "四", "五", "六"][i]) {
+          const d = new Date(today);
+          const day = d.getDay();
+          const diff = d.getDate() - day + (day === 0 ? -6 : 1) - 7 + i;
+          return new Date(d.setDate(diff));
+        }
+      }
+
+      return null;
+    }
+
     api.registerTool({
       name: "email_sync",
       description: "同步邮箱，拉取最新邮件并为新邮件增量建立索引。当用户要求刷新邮件、同步最新邮件、导入新邮件、更新搜索索引时调用此工具。不会重建全部索引，只会处理新增邮件。",

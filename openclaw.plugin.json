@@ -2,7 +2,7 @@
   "id": "email",
   "name": "Email",
   "description": "Email plugin with IMAP/SMTP and RAG knowledge base using FAISS",
-  "tools": ["email_search", "email_get", "email_get_by_index", "email_get_recent", "email_send", "email_sync", "email_list_accounts", "email_rag_stats", "email_gpu_status"],
+  "tools": ["email_search", "email_get", "email_get_by_index", "email_get_recent", "email_get_by_date_range", "email_search_by_date_range", "email_send", "email_sync", "email_list_accounts", "email_rag_stats", "email_gpu_status"],
   "configSchema": {
     "type": "object",
     "properties": {
