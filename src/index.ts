@@ -36,6 +36,7 @@ const pluginConfigSchema = z.object({
   accounts: z.array(emailAccountSchema),
   syncInterval: z.number().default(300000),
   rebuildIndex: z.boolean().default(false), // 重建索引模式
+  useGpu: z.boolean().default(false), // 是否使用 GPU 加速，默认使用 CPU
 });
 
 // 使用 Map 存储多账户服务实例，避免模块变量泄露
@@ -63,7 +64,7 @@ async function initializeServices() {
   for (const account of _accounts) {
     try {
       const emailService = new EmailService([account], logger);
-      const ragService = new RagService(logger);
+      const ragService = new RagService(logger, _pluginConfig.useGpu || false);
 
       if (account.rag?.enabled) {
         await ragService.initializeIndex(account.id, account.rag.indexPath, _modelPath);

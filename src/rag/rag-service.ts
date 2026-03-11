@@ -26,9 +26,9 @@ export class RagService {
   private logger: PluginLogger;
   private modelInitialized: boolean = false;
 
-  constructor(logger: PluginLogger) {
+  constructor(logger: PluginLogger, useGpu: boolean = false) {
     this.indices = new Map();
-    this.embeddingService = new GPUEmbeddingService();
+    this.embeddingService = new GPUEmbeddingService(useGpu);
     this.logger = logger;
   }
 

@@ -35,8 +35,11 @@ export class GPUEmbeddingService {
   private maxTokens: number = 512;
   private promptPrefix: string = '';
   private initialized: boolean = false;
+  private useGpu: boolean = false;
 
-  constructor() {}
+  constructor(useGpu: boolean = false) {
+    this.useGpu = useGpu;
+  }
 
   /**
    * 初始化 GPU 模型和 tokenizer
@@ -78,7 +81,8 @@ export class GPUEmbeddingService {
     try {
       // 使用 stdin 方式，与 vectorizeBatch 一致
       const { spawn } = await import('child_process');
-      const process = spawn('python3', [PYTHON_SCRIPT]);
+      const device = this.useGpu ? 'cuda' : 'cpu';
+      const process = spawn('python3', [PYTHON_SCRIPT, '--device', device]);
 
       let stdout = '';
       let stderr = '';

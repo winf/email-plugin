@@ -8,6 +8,7 @@ import sys
 import json
 import numpy as np
 import os
+import argparse
 
 # 抑制 ONNX Runtime 的警告输出
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
@@ -20,10 +21,22 @@ from transformers import AutoTokenizer
 MODEL_PATH = '/home/xiexun/models/embedding/bge-small-zh-v1.5-onnx/onnx/model_quantized.onnx'
 TOKENIZER_PATH = '/home/xiexun/models/embedding/bge-small-zh-v1.5-onnx'
 
-# 初始化会话（GPU 优先）
+# 解析命令行参数
+parser = argparse.ArgumentParser()
+parser.add_argument('--device', type=str, default='cuda', help='Device to use: cuda or cpu')
+args, unknown = parser.parse_known_args()
+
+# 初始化会话（根据设备选择 provider）
+if args.device == 'cpu':
+    providers = ['CPUExecutionProvider']
+    print(f"[Embedding] Using CPU provider", file=sys.stderr)
+else:
+    providers = ['CUDAExecutionProvider', 'CPUExecutionProvider']
+    print(f"[Embedding] Using CUDA provider", file=sys.stderr)
+
 session = ort.InferenceSession(
     MODEL_PATH,
-    providers=['CUDAExecutionProvider', 'CPUExecutionProvider']
+    providers=providers
 )
 
 # 加载 tokenizer
@@ -84,5 +97,3 @@ if __name__ == '__main__':
             'error': str(e),
         }))
         sys.exit(1)
-
-
