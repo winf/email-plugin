@@ -1,15 +1,21 @@
 {
   "name": "@openclaw/email",
   "version": "1.0.0",
-  "description": "OpenClaw email plugin with IMAP/SMTP and RAG knowledge base",
+  "description": "OpenClaw email plugin with IMAP/SMTP and RAG knowledge base using FAISS vector search",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/openclaw/openclaw-plugin-email"
+  },
+  "homepage": "https://github.com/openclaw/openclaw-plugin-email#readme",
+  "bugs": {
+    "url": "https://github.com/openclaw/openclaw-plugin-email/issues"
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "test": "vitest",
-    "lint": "eslint src/**/*.ts",
     "download-model": "bash scripts/download-model.sh"
   },
   "keywords": [
@@ -19,9 +25,11 @@
     "imap",
     "smtp",
     "rag",
-    "faiss"
+    "faiss",
+    "embedding",
+    "semantic-search"
   ],
-  "author": "",
+  "author": "OpenClaw Team",
   "license": "MIT",
   "peerDependencies": {
     "openclaw": ">=2026.3.1"
@@ -42,8 +50,7 @@
   "devDependencies": {
     "@types/node": "^20.19.37",
     "@types/nodemailer": "^6.4.14",
-    "typescript": "^5.3.3",
-    "vitest": "^1.3.1"
+    "typescript": "^5.3.3"
   },
   "openclaw": {
     "extensions": [

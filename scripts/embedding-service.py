@@ -18,8 +18,13 @@ ort.set_default_logger_severity(4)  # 4 = FATAL
 
 from transformers import AutoTokenizer
 
-MODEL_PATH = '/home/xiexun/models/embedding/bge-small-zh-v1.5-onnx/onnx/model_quantized.onnx'
-TOKENIZER_PATH = '/home/xiexun/models/embedding/bge-small-zh-v1.5-onnx'
+# 模型路径 - 可通过环境变量配置
+import os
+
+MODEL_PATH = os.environ.get('EMBEDDING_MODEL_PATH',
+    os.path.expanduser('~/models/embedding/bge-small-zh-v1.5-onnx/onnx/model_quantized.onnx'))
+TOKENIZER_PATH = os.environ.get('EMBEDDING_TOKENIZER_PATH',
+    os.path.expanduser('~/models/embedding/bge-small-zh-v1.5-onnx'))
 
 # 解析命令行参数
 parser = argparse.ArgumentParser()

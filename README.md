@@ -1,207 +1,198 @@
-# 📧 openclaw-plugin-email
+# OpenClaw Email Plugin
 
-OpenClaw 邮箱插件 - 支持 IMAP/SMTP、邮件 Relay 和本地 RAG 知识库（使用 FAISS）
+📧 OpenClaw 邮箱插件 - 支持 IMAP/SMTP、邮件 Relay 和本地 RAG 知识库（使用 FAISS 向量搜索）
 
-## ✨ 功能特性
+## 功能特性
 
-- ✅ **IMAP 收信** - 连接阿里邮箱/任意 IMAP 邮箱读取邮件
+- ✅ **IMAP 收信** - 连接任意 IMAP 邮箱读取邮件
 - ✅ **SMTP 发信** - 通过 SMTP 发送邮件
 - ✅ **FAISS RAG 知识库** - 使用 Facebook FAISS 进行向量语义搜索
 - ✅ **本地缓存** - 所有邮件向量化后本地存储，保护隐私
-- ✅ **OpenClaw 集成** - 提供 6 个工具供 AI 调用
+- ✅ **GPU 加速** - 支持 ONNX Runtime GPU 加速（可选）
+- ✅ **语义搜索** - 支持自然语言搜索邮件
 
-## 🚀 快速开始
+## 快速开始
 
-### 1. 安装依赖
+### 前置要求
+
+- Node.js 18+
+- Python 3.8+
+- (可选) CUDA 12.x + cuDNN 9.x - 用于 GPU 加速
+
+### 1. 安装
 
 ```bash
-cd ~/Documents/openclaw-plugin-gen
+# 克隆仓库
+git clone https://github.com/your-repo/openclaw-plugin-email.git
+cd openclaw-plugin-email
+
+# 安装依赖
 npm install
+```
+
+### 2. 下载模型
+
+```bash
+# 自动下载模型（需要 Hugging Face 访问）
+npm run download-model
+
+# 或使用镜像
+HF_ENDPOINT=https://hf-mirror.com npm run download-model
+```
+
+模型会自动下载到 `~/models/embedding/bge-small-zh-v1.5-onnx/`
+
+### 3. 构建
+
+```bash
 npm run build
 ```
 
-### 2. 配置 OpenClaw
+### 4. 配置
 
-在 OpenClaw 配置中添加插件配置：
+创建或编辑 `~/.openclaw/openclaw.json`，添加插件配置：
 
 ```json
 {
   "plugins": {
-    "email": {
-      "enabled": true,
-      "accounts": [
-        {
-          "id": "aliyun",
-          "name": "阿里邮箱",
-          "email": "your-email@aliyun.com",
-          "imap": {
-            "host": "imap.aliyun.com",
-            "port": 993,
-            "secure": true
-          },
-          "smtp": {
-            "host": "smtp.aliyun.com",
-            "port": 465,
-            "secure": true
-          },
-          "auth": {
-            "user": "your-email@aliyun.com",
-            "pass": "your-app-password"
-          },
-          "rag": {
-            "enabled": true,
-            "indexPath": "~/.openclaw/plugins/email/faiss-index"
-          }
+    "allow": ["email"],
+    "load": {
+      "paths": ["/path/to/openclaw-plugin-email"]
+    },
+    "entries": {
+      "email": {
+        "enabled": true,
+        "config": {
+          "modelPath": "~/models/embedding/bge-small-zh-v1.5-onnx/onnx",
+          "useGpu": false,
+          "syncInterval": 300000,
+          "accounts": [
+            {
+              "id": "my-email",
+              "name": "我的邮箱",
+              "email": "your-email@example.com",
+              "imap": {
+                "host": "imap.example.com",
+                "port": 993,
+                "secure": true
+              },
+              "smtp": {
+                "host": "smtp.example.com",
+                "port": 465,
+                "secure": true
+              },
+              "auth": {
+                "user": "your-email@example.com",
+                "pass": "YOUR_APP_PASSWORD"
+              },
+              "rag": {
+                "enabled": true,
+                "indexPath": "~/.openclaw/plugins/email/faiss-index"
+              }
+            }
+          ]
         }
-      ],
-      "syncInterval": 300000
+      }
     }
   }
 }
 ```
 
-### 3. 链接到 OpenClaw
+**配置说明：**
+
+| 配置项 | 类型 | 默认值 | 说明 |
+|-------|------|--------|------|
+| `modelPath` | string | `~/models/embedding/bge-small-zh-v1.5-onnx/onnx` | ONNX 模型路径 |
+| `useGpu` | boolean | `false` | 是否使用 GPU 加速 |
+| `syncInterval` | number | `300000` | 自动同步间隔（毫秒） |
+| `accounts` | array | `[]` | 邮箱账户列表 |
+
+**账户配置说明：**
+
+| 配置项 | 说明 |
+|-------|------|
+| `id` | 账户唯一标识 |
+| `name` | 显示名称 |
+| `email` | 邮箱地址 |
+| `imap.host` | IMAP 服务器地址 |
+| `imap.port` | IMAP 端口（通常 993） |
+| `imap.secure` | 是否使用 SSL/TLS |
+| `smtp.host` | SMTP 服务器地址 |
+| `smtp.port` | SMTP 端口（通常 465） |
+| `smtp.secure` | 是否使用 SSL/TLS |
+| `auth.user` | 用户名（通常是完整邮箱地址） |
+| `auth.pass` | 应用专用密码（非登录密码） |
+| `rag.enabled` | 是否启用 RAG 索引 |
+| `rag.indexPath` | FAISS 索引存储路径 |
+
+### 5. 链接到 OpenClaw
 
 ```bash
 # 在插件目录创建链接
-cd ~/Documents/openclaw-plugin-gen
 npm link
 
 # 在 OpenClaw 目录链接插件
 cd ~/.npm-global/lib/node_modules/openclaw
 npm link @openclaw/email
+
+# 或直接将插件复制到 OpenClaw 插件目录
+cp -r /path/to/openclaw-plugin-email ~/.config/openclaw/extensions/email
 ```
 
-### 4. 重启 OpenClaw
+### 6. 重启 OpenClaw
 
 ```bash
-openclaw gateway restart
+systemctl --user restart openclaw-gateway.service
 ```
 
-## 🛠️ 可用工具
+## 可用工具
 
-插件提供 6 个工具供 OpenClaw AI 调用：
+插件提供以下工具供 OpenClaw AI 调用：
 
-### 1. `email_search` - 语义搜索邮件
+| 工具 | 说明 |
+|------|------|
+| `email_search` | 语义搜索邮件 |
+| `email_get` | 获取邮件详情 |
+| `email_get_by_index` | 按搜索结果序号获取邮件 |
+| `email_get_recent` | 获取最近邮件 |
+| `email_get_by_date_range` | 按日期范围查询邮件 |
+| `email_search_by_date_range` | 按日期范围语义搜索 |
+| `email_send` | 发送邮件 |
+| `email_sync` | 手动同步邮件 |
+| `email_list_accounts` | 列出账户 |
+| `email_rag_stats` | RAG 索引统计 |
+| `email_gpu_status` | GPU 状态 |
 
-使用 FAISS 向量搜索查找相关邮件。
-
-```json
-{
-  "name": "email_search",
-  "parameters": {
-    "query": "项目进度",
-    "accountId": "aliyun",
-    "limit": 5
-  }
-}
-```
-
-### 2. `email_get` - 获取邮件详情
-
-获取指定邮件的完整内容。
-
-```json
-{
-  "name": "email_get",
-  "parameters": {
-    "accountId": "aliyun",
-    "emailId": "12345"
-  }
-}
-```
-
-### 3. `email_send` - 发送邮件
-
-通过指定邮箱账户发送邮件。
-
-```json
-{
-  "name": "email_send",
-  "parameters": {
-    "accountId": "aliyun",
-    "to": ["recipient@example.com"],
-    "subject": "会议通知",
-    "text": "明天下午 3 点开会..."
-  }
-}
-```
-
-### 4. `email_sync` - 同步邮件
-
-手动同步邮箱账户（可选指定账户）。
-
-```json
-{
-  "name": "email_sync",
-  "parameters": {
-    "accountId": "aliyun"
-  }
-}
-```
-
-### 5. `email_list_accounts` - 列出账户
-
-列出所有配置的邮箱账户。
-
-```json
-{
-  "name": "email_list_accounts",
-  "parameters": {}
-}
-```
-
-### 6. `email_rag_stats` - RAG 统计
-
-获取 RAG 索引的统计信息。
-
-```json
-{
-  "name": "email_rag_stats",
-  "parameters": {
-    "accountId": "aliyun"
-  }
-}
-```
-
-## 💡 使用示例
-
-### 搜索邮件
+## 使用示例
 
 ```
+# 搜索邮件
 /agent 帮我找一下上周关于项目进度的邮件
+
+# 发送邮件
+/agent 给 team@example.com 发个邮件，主题是"会议通知"
+
+# 查看本周邮件
+/agent 本周都有哪些邮件
+
+# 按日期范围搜索
+/agent 帮我找3月份关于GPU的邮件
 ```
 
-AI 会调用 `email_search` 工具，使用 FAISS 语义搜索找到最相关的邮件。
-
-### 发送邮件
-
-```
-/agent 给 team@example.com 发个邮件，主题是"会议通知"，内容是"明天下午 3 点开会"
-```
-
-### 分析邮件
-
-```
-/agent 总结一下最近收到的所有客户反馈邮件
-```
-
-AI 会先搜索相关邮件，然后阅读内容并生成总结。
-
-## 🔧 开发
+## 开发
 
 ```bash
 # 开发模式（监听编译）
 npm run dev
 
-# 构建
-npm run build
+# 运行测试
+npm test
 
-# 清理
-rm -rf dist/
+# 代码检查
+npm run lint
 ```
 
-## 📁 项目结构
+## 目录结构
 
 ```
 openclaw-plugin-email/
@@ -209,43 +200,45 @@ openclaw-plugin-email/
 │   ├── index.ts              # 插件入口
 │   ├── services/
 │   │   └── email-service.ts  # IMAP/SMTP 服务
-│   └── rag/
-│       └── rag-service.ts    # FAISS RAG 服务
-├── dist/                      # 编译输出
+│   ├── rag/
+│   │   └── rag-service.ts    # FAISS RAG 服务
+│   └── embeddings/
+│       └── gpu-embedding-service.ts  # ONNX 嵌入服务
+├── scripts/
+│   └── embedding-service.py  # Python 嵌入服务
+├── dist/                     # 编译输出
 ├── package.json
 ├── tsconfig.json
-├── README.md
-└── DEVELOPMENT.md
+└── README.md
 ```
 
-## 🔐 安全注意事项
+## 常见问题
 
-1. **凭据存储** - 使用 OpenClaw 的 secret 管理，不要硬编码密码
-2. **SSL/TLS** - 始终启用加密连接（secure: true）
-3. **本地存储** - FAISS 索引存储在本地，确保文件权限正确
-4. **访问控制** - 限制工具的访问权限
+### 1. 邮件同步失败
 
-## 📊 性能优化
+检查：
+- IMAP/SMTP 配置是否正确
+- 账户密码是否为应用专用密码（非登录密码）
+- 网络是否可达
 
-- **FAISS 向量搜索** - O(log N) 复杂度，支持百万级邮件
-- **增量同步** - 只同步未读邮件，避免重复处理
-- **批量处理** - 批量添加向量到索引
-- **本地缓存** - 索引持久化到磁盘，重启后快速加载
+### 2. 搜索结果为空
 
-## 🚧 待办事项
+确保已同步邮件：`email_sync`
 
-- [ ] 实现邮件 Relay 功能（自动转发）
-- [ ] 支持真正的嵌入模型（如 Xenova Transformers）
-- [ ] 添加邮件附件索引
-- [ ] 实现邮件分类/标签
-- [ ] 添加单元测试
-- [ ] 支持多账户联合搜索
-- [ ] 添加邮件摘要生成
+### 3. GPU 加速无效
 
-## 📄 许可证
+确认：
+- CUDA 和 cuDNN 已正确安装
+- ONNX Runtime 支持 CUDA
+- 配置中 `useGpu: true`
+
+### 4. Schema 验证错误
+
+如果遇到 "schema invalid" 错误，尝试重启 OpenClaw：
+```bash
+systemctl --user restart openclaw-gateway.service
+```
+
+## 许可证
 
 MIT
-
-## 🤝 贡献
-
-欢迎提交 Issue 和 PR！这是一个开源项目，旨在为 OpenClaw 社区提供完整的邮箱管理解决方案。
