@@ -147,7 +147,7 @@ export default {
       parameters: z.object({
         query: z.string().describe("用户想查找的邮件主题、关键词或自然语言问题，例如: 项目周报、最近测试报告、张三发过的提测邮件"),
         accountId: z.string().describe("邮箱账户 ID,企业邮箱使用 orbbec"),
-        limit: z.number().default(5).describe("普通搜索返回的结果数量,周报搜索会忽略该限制并返回全部周报"),
+        limit: z.number().optional().describe("普通搜索返回的结果数量,周报搜索会忽略该限制并返回全部周报"),
       }),
       label: "搜索历史邮件",
       execute: async (_toolCallId: string, params: any) => {
@@ -350,7 +350,7 @@ export default {
       description: "获取最近的邮件列表。当用户说「最近有什么邮件」「看看最新收到的邮件」「最近收到的重要邮件有哪些」时调用此工具。返回按时间倒序排列的最近邮件摘要。",
       parameters: z.object({
         accountId: z.string().describe("邮箱账户 ID;企业邮箱使用 orbbec"),
-        limit: z.number().default(10).describe("返回最近多少封邮件,默认 10 封"),
+        limit: z.number().optional().describe("返回最近多少封邮件,默认 10 封"),
       }),
       label: "查看最近邮件",
       execute: async (_toolCallId: string, params: any) => {
