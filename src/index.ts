@@ -111,11 +111,21 @@ export default {
     _api = api;
 
     const config = api.runtime.config.loadConfig();
-    // 从 plugins.entries.email.config 读取配置（OpenClaw 插件配置格式）
+    // 尝试从 plugins.entries.email.config 读取配置 (来自 openclaw.json)
     _pluginConfig = (config as any).plugins?.entries?.email?.config as any;
+
+    // 如果没找到，尝试从 plugins.email 读取配置 (来自 config.json)
+    if (!_pluginConfig) {
+      _pluginConfig = (config as any).plugins?.email as any;
+    }
 
     if (!_pluginConfig) {
       logger.warn("[Email] No email config found, plugin disabled");
+      return;
+    }
+
+    if (_pluginConfig.enabled === false) {
+      logger.info("[Email] Plugin disabled in config");
       return;
     }
 
@@ -126,7 +136,7 @@ export default {
     }
 
     _modelPath = (_pluginConfig.modelPath as string) || `${process.env.HOME}/models/embedding/bge-small-zh`;
-    _rebuildIndex = false; // 默认不重建索引，只在有新邮件时添加
+    _rebuildIndex = _pluginConfig.rebuildIndex || false; // 重建索引模式
 
     logger.info(`[Email] Found ${_accounts.length} account(s) to configure${_rebuildIndex ? ' (rebuild mode)' : ''}`);
 
