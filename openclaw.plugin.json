@@ -1,0 +1,54 @@
+{
+  "id": "email",
+  "name": "Email",
+  "description": "Email plugin with IMAP/SMTP and RAG knowledge base using FAISS",
+  "tools": ["email_search", "email_get", "email_send", "email_sync", "email_list_accounts", "email_rag_stats", "email_gpu_status"],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "accounts": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "email": { "type": "string" },
+            "imap": {
+              "type": "object",
+              "properties": {
+                "host": { "type": "string" },
+                "port": { "type": "number" },
+                "secure": { "type": "boolean" }
+              }
+            },
+            "smtp": {
+              "type": "object",
+              "properties": {
+                "host": { "type": "string" },
+                "port": { "type": "number" },
+                "secure": { "type": "boolean" }
+              }
+            },
+            "auth": {
+              "type": "object",
+              "properties": {
+                "user": { "type": "string" },
+                "pass": { "type": "string" }
+              }
+            },
+            "rag": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "indexPath": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "syncInterval": { "type": "number" },
+      "modelPath": { "type": "string" }
+    }
+  }
+}
