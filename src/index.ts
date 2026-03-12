@@ -5,6 +5,12 @@ import { RagService } from "./rag/rag-service.js";
 import * as path from "path";
 import * as fs from "fs";
 
+// 隐藏邮箱地址，避免 QQ 机器人把 @ 识别为 URL
+// 保留用户名，如 "junmo@orbbec.com" -> "junmo (邮箱)"
+function maskEmail(from: string): string {
+  return from.replace(/([a-zA-Z0-9._%+-]+)@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '$1 (邮箱)');
+}
+
 const emailAccountSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -172,8 +178,8 @@ export default {
           // 优化返回格式，便于 Agent 后续调用 email_get
           const text = results.map((r: any, idx: number) => {
             const scorePercent = (r.score * 100).toFixed(1);
-            const preview = r.email.text ? r.email.text.substring(0, 200).replace(/\n/g, ' ') : '(无正文)';
-            return `[${idx + 1}] 📧 ${r.email.subject}\n    📤 发件人：${r.email.from}\n    📅 时间：${r.email.date}\n    🎯 相似度：${scorePercent}%\n    📋 邮件ID：${r.email.id}\n    📝 预览：${preview}...`;
+            const preview = r.email.text ? r.email.text.substring(0, 200).replace(/\n/g, ' ').replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '(邮箱)') : '(无正文)';
+            return `[${idx + 1}] 📧 ${r.email.subject}\n    📤 发件人：${maskEmail(r.email.from)}\n    📅 时间：${r.email.date}\n    🎯 相似度：${scorePercent}%\n    📋 邮件ID：${r.email.id}\n    📝 预览：${preview}...`;
           }).join("\n\n");
 
           const helpText = results.length > 0
@@ -230,7 +236,7 @@ export default {
         const text = [
           `📧 邮件主题：${email.subject}`,
           ``,
-          `📤 发件人：${email.from}`,
+          `📤 发件人：${maskEmail(email.from)}`,
           `📥 收件人：${Array.isArray(email.to) ? email.to.join(", ") : email.to}`,
           `📅 发送时间：${email.date}`,
           `🔖 邮件ID：${email.id}`,
@@ -296,7 +302,7 @@ export default {
         const text = [
           `📧 邮件主题：${fullEmail.subject}`,
           ``,
-          `📤 发件人：${fullEmail.from}`,
+          `📤 发件人：${maskEmail(fullEmail.from)}`,
           `📥 收件人：${Array.isArray(fullEmail.to) ? fullEmail.to.join(", ") : fullEmail.to}`,
           `📅 发送时间：${fullEmail.date}`,
           `🔖 邮件ID：${fullEmail.id}`,
@@ -398,7 +404,7 @@ export default {
                   text: doc.metadata.text,
                 };
               }
-              const preview = fullEmail.text ? fullEmail.text.substring(0, 100).replace(/\n/g, ' ') : '(无正文)';
+              const preview = fullEmail.text ? fullEmail.text.substring(0, 100).replace(/\n/g, ' ').replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '(邮箱)') : '(无正文)';
               results.push({
                 index: i + 1,
                 emailId: fullEmail.id,
@@ -492,7 +498,7 @@ export default {
 
           const text = sortedDocs.map((doc, idx) => {
             const date = new Date(doc.metadata.date).toLocaleString("zh-CN");
-            return `[${idx + 1}] 📧 ${doc.metadata.subject}\n    📤 发件人：${doc.metadata.from}\n    📅 时间：${date}\n    🔖 ID：${doc.id}`;
+            return `[${idx + 1}] 📧 ${doc.metadata.subject}\n    📤 发件人：${maskEmail(doc.metadata.from)}\n    📅 时间：${date}\n    🔖 ID：${doc.id}`;
           }).join("\n\n");
 
           const dateRange = `${startDate.toLocaleDateString("zh-CN")} - ${endDate.toLocaleDateString("zh-CN")}`;
@@ -579,8 +585,8 @@ export default {
           const text = results.map((r: any, idx: number) => {
             const scorePercent = (r.score * 100).toFixed(1);
             const date = new Date(r.email.metadata.date).toLocaleString("zh-CN");
-            const preview = r.email.metadata.text ? r.email.metadata.text.substring(0, 150).replace(/\n/g, ' ') : '(无正文)';
-            return `[${idx + 1}] 📧 ${r.email.metadata.subject}\n    📤 发件人：${r.email.metadata.from}\n    📅 时间：${date}\n    🎯 相似度：${scorePercent}%\n    🔖 ID：${r.email.id}\n    📝 预览：${preview}...`;
+            const preview = r.email.metadata.text ? r.email.metadata.text.substring(0, 150).replace(/\n/g, ' ').replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '(邮箱)') : '(无正文)';
+            return `[${idx + 1}] 📧 ${r.email.metadata.subject}\n    📤 发件人：${maskEmail(r.email.metadata.from)}\n    📅 时间：${date}\n    🎯 相似度：${scorePercent}%\n    🔖 ID：${r.email.id}\n    📝 预览：${preview}...`;
           }).join("\n\n");
 
           return {
@@ -827,7 +833,7 @@ export default {
             return { text: "📭 未找到相关邮件" };
           }
           const text = results.map((r: any) =>
-            `📧 ${r.email.subject}\n发件人：${r.email.from}\n时间：${r.email.date}\n相似度：${(r.score * 100).toFixed(1)}%\n预览：${r.email.text.substring(0, 150)}...`
+            `📧 ${r.email.subject}\n发件人：${maskEmail(r.email.from)}\n时间：${r.email.date}\n相似度：${(r.score * 100).toFixed(1)}%\n预览：${r.email.text ? r.email.text.substring(0, 150).replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '(邮箱)') : '(无正文)'}...`
           ).join("\n\n---\n\n");
           return { text };
         } catch (e) {

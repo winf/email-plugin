@@ -57,11 +57,11 @@ export class GPUEmbeddingService {
       this.promptPrefix = config.promptPrefix || '';
     }
 
-    // 测试 Python 脚本是否可用
+    // 测试 Python 脚本是否可用（发送一个简单的测试文本）
     try {
-      const { stdout } = await execAsync(`python3 ${PYTHON_SCRIPT} "test"`);
+      const { stdout } = await execAsync(`echo '{"texts": ["test"]}' | python3 ${PYTHON_SCRIPT} --device ${this.useGpu ? 'cuda' : 'cpu'}`);
       const result = JSON.parse(stdout);
-      if (result.success) {
+      if (result.success || result.count !== undefined) {
         this.initialized = true;
         console.log('[GPU Embedding] Python embedding service initialized');
       }
@@ -121,7 +121,7 @@ export class GPUEmbeddingService {
 
         // Python 脚本内部会添加 prompt prefix，这里直接传原始文本
         proc.stdin.write(JSON.stringify({ texts: [text] }));
-        process.stdin.end();
+        proc.stdin.end();
       });
     } catch (error) {
       console.error('[GPU Embedding] vectorize failed:', error);
