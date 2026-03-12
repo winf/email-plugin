@@ -36,6 +36,7 @@ export class GPUEmbeddingService {
   private promptPrefix: string = '';
   private initialized: boolean = false;
   private useGpu: boolean = false;
+  public modelPath: string = '';
 
   constructor(useGpu: boolean = false) {
     this.useGpu = useGpu;
@@ -82,21 +83,23 @@ export class GPUEmbeddingService {
       // 使用 stdin 方式，与 vectorizeBatch 一致
       const { spawn } = await import('child_process');
       const device = this.useGpu ? 'cuda' : 'cpu';
-      const process = spawn('python3', [PYTHON_SCRIPT, '--device', device]);
+      // 传递模型路径作为环境变量
+      const env = { ...globalThis.process.env, 'EMBEDDING_MODEL_PATH': this.modelPath };
+      const proc = spawn('python3', [PYTHON_SCRIPT, '--device', device], { env });
 
       let stdout = '';
       let stderr = '';
 
-      process.stdout.on('data', (data) => {
+      proc.stdout.on('data', (data) => {
         stdout += data.toString();
       });
 
-      process.stderr.on('data', (data) => {
+      proc.stderr.on('data', (data) => {
         stderr += data.toString();
       });
 
       return new Promise((resolve, reject) => {
-        process.on('close', (code) => {
+        proc.on('close', (code) => {
           if (code !== 0) {
             reject(new Error(`Python script failed: ${stderr}`));
             return;
@@ -117,7 +120,7 @@ export class GPUEmbeddingService {
         });
 
         // Python 脚本内部会添加 prompt prefix，这里直接传原始文本
-        process.stdin.write(JSON.stringify({ texts: [text] }));
+        proc.stdin.write(JSON.stringify({ texts: [text] }));
         process.stdin.end();
       });
     } catch (error) {
@@ -139,21 +142,24 @@ export class GPUEmbeddingService {
     try {
       // 通过标准输入传递数据，避免命令行参数长度限制和特殊字符问题
       const { spawn } = await import('child_process');
-      const process = spawn('python3', [PYTHON_SCRIPT]);
+      const device = this.useGpu ? 'cuda' : 'cpu';
+      // 传递模型路径作为环境变量
+      const env = { ...globalThis.process.env, 'EMBEDDING_MODEL_PATH': this.modelPath };
+      const proc = spawn('python3', [PYTHON_SCRIPT, '--device', device], { env });
 
       let stdout = '';
       let stderr = '';
 
-      process.stdout.on('data', (data) => {
+      proc.stdout.on('data', (data) => {
         stdout += data.toString();
       });
 
-      process.stderr.on('data', (data) => {
+      proc.stderr.on('data', (data) => {
         stderr += data.toString();
       });
 
       return new Promise((resolve, reject) => {
-        process.on('close', (code) => {
+        proc.on('close', (code) => {
           if (code !== 0) {
             reject(new Error(`Python script failed: ${stderr}`));
             return;
@@ -178,8 +184,8 @@ export class GPUEmbeddingService {
         });
 
         // 通过标准输入发送数据
-        process.stdin.write(JSON.stringify({ texts }));
-        process.stdin.end();
+        proc.stdin.write(JSON.stringify({ texts }));
+        proc.stdin.end();
       });
     } catch (error) {
       console.error('[GPU Embedding] vectorizeBatch failed:', error);

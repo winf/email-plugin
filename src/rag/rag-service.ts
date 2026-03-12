@@ -38,6 +38,11 @@ export class RagService {
   async initializeIndex(accountId: string, indexPath: string, modelPath?: string): Promise<void> {
     this.logger.info(`[RAG] Initializing index for ${accountId}`);
 
+    // 设置模型路径供 embedding service 使用
+    if (modelPath) {
+      this.embeddingService.modelPath = modelPath;
+    }
+
     // 初始化 GPU 嵌入模型（仅一次）
     if (!this.modelInitialized) {
       try {
