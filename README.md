@@ -63,7 +63,7 @@ npm run build
       "email": {
         "enabled": true,
         "config": {
-          "modelPath": "~/models/embedding/bge-small-zh-v1.5-onnx/onnx",
+          "modelPath": "~/models/embedding/bge-small-zh-v1.5-onnx/onnx/model_quantized.onnx",
           "useGpu": false,
           "syncInterval": 300000,
           "accounts": [
@@ -102,7 +102,7 @@ npm run build
 
 | 配置项 | 类型 | 默认值 | 说明 |
 |-------|------|--------|------|
-| `modelPath` | string | `~/models/embedding/bge-small-zh-v1.5-onnx/onnx` | ONNX 模型路径 |
+| `modelPath` | string | `~/models/embedding/bge-small-zh-v1.5-onnx/onnx/model_quantized.onnx` | ONNX 模型文件路径 |
 | `useGpu` | boolean | `false` | 是否使用 GPU 加速 |
 | `syncInterval` | number | `300000` | 自动同步间隔（毫秒） |
 | `accounts` | array | `[]` | 邮箱账户列表 |
